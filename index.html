@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FurCam — Sketchbook &amp; APK</title>
+  <meta name="description" content="Download FurCam for Android. Capture full-resolution photos, compress locally with Fur Codec v2, compare side-by-side, and save smaller files to your gallery.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0c1013;
+      --ink: #eff4f3;
+      --ink-dim: #8da19d;
+      --ink-dark: #071110;
+      --mint: #5de0cd;
+      --volt: #d5f96d;
+      --coral: #ff8f73;
+      --clay: #151e23;
+      --glass: rgba(255, 255, 255, 0.055);
+      --glass-rim: rgba(255, 255, 255, 0.20);
+      --glass-shadow:
+        0 20px 40px rgba(0, 0, 0, 0.40),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.30);
+      --clay-shadow:
+        0 16px 30px rgba(0, 0, 0, 0.46),
+        inset 0 2px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -5px 0 rgba(0, 0, 0, 0.45);
+      --clay-mint-shadow:
+        0 12px 24px rgba(0, 0, 0, 0.44),
+        inset 0 3px 0 rgba(255, 255, 255, 0.65),
+        inset 0 -5px 0 rgba(10, 82, 74, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg);
+      /* Faint drafting dot-matrix canvas (SVG, zero gradients) */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='1' cy='1' r='1' fill='%23ffffff' fill-opacity='0.11'/%3E%3C/svg%3E");
+      color: var(--ink);
+      font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .hand {
+      font-family: 'Caveat', cursive;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Artboard frame */
+    .canvas-sheet {
+      position: relative;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 22px 84px;
+    }
+
+    /* Drafting corner crop marks */
+    .crop {
+      position: fixed;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      opacity: 0.28;
+      z-index: 3;
+    }
+    .crop-tl { top: 14px; left: 14px; border-top: 1.5px solid var(--ink); border-left: 1.5px solid var(--ink); }
+    .crop-tr { top: 14px; right: 14px; border-top: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink); }
+    .crop-bl { bottom: 14px; left: 14px; border-bottom: 1.5px solid var(--ink); border-left: 1.5px solid var(--ink); }
+    .crop-br { bottom: 14px; right: 14px; border-bottom: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink); }
+
+    /* Sketchbook Header */
+    .sketch-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 52px;
+      padding-bottom: 14px;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.16);
+    }
+
+    .sheet-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      color: var(--ink-dim);
+    }
+
+    .pin {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--mint);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 0 rgba(10, 82, 74, 0.5);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .text-link {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--ink-dim);
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.25);
+      padding-bottom: 2px;
+    }
+
+    .text-link:hover {
+      color: var(--ink);
+      border-bottom-color: var(--mint);
+    }
+
+    .pill-glass-sm {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-rim);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--glass-shadow);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--mint);
+      text-decoration: none;
+    }
+
+    /* Viewfinder Hero Spread (Open Drafting Canvas, Zero 2-Col Box) */
+    .viewfinder-hero {
+      position: relative;
+      max-width: 920px;
+      margin: 0 auto 96px;
+      padding: 44px 36px 34px;
+      text-align: center;
+    }
+
+    .vf-corner {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      pointer-events: none;
+      opacity: 0.42;
+    }
+    .vf-tl { top: 0; left: 0; border-top: 2px solid var(--mint); border-left: 2px solid var(--mint); border-top-left-radius: 10px; }
+    .vf-tr { top: 0; right: 0; border-top: 2px solid var(--mint); border-right: 2px solid var(--mint); border-top-right-radius: 10px; }
+    .vf-bl { bottom: 0; left: 0; border-bottom: 2px solid var(--mint); border-left: 2px solid var(--mint); border-bottom-left-radius: 10px; }
+    .vf-br { bottom: 0; right: 0; border-bottom: 2px solid var(--mint); border-right: 2px solid var(--mint); border-bottom-right-radius: 10px; }
+
+    .vf-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .vf-chip {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-rim);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ink-dim);
+    }
+
+    .margin-note {
+      display: inline-block;
+      color: var(--volt);
+      font-size: 25px;
+      line-height: 1;
+      transform: rotate(-2deg);
+    }
+
+    h1 {
+      margin: 0 auto 20px;
+      max-width: 14ch;
+      font-size: clamp(44px, 7vw, 78px);
+      line-height: 0.94;
+      letter-spacing: -0.045em;
+      font-weight: 700;
+    }
+
+    .circled-word {
+      position: relative;
+      display: inline-block;
+      color: var(--mint);
+    }
+
+    .circled-word svg {
+      position: absolute;
+      left: -10px;
+      right: -10px;
+      bottom: -10px;
+      width: calc(100% + 20px);
+      height: 16px;
+      pointer-events: none;
+    }
+
+    .hero-sub {
+      margin: 0 auto 30px;
+      font-size: 17px;
+      color: var(--ink-dim);
+      max-width: 52ch;
+    }
+
+    .hero-sub strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .cta-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .btn-clay {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 30px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--mint);
+      color: var(--ink-dark);
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      box-shadow: var(--clay-mint-shadow);
+      cursor: default;
+      transition: transform 130ms ease;
+    }
+
+    .btn-clay:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-clay:active {
+      transform: translateY(2px);
+    }
+
+    .cta-arrow-note {
+      color: var(--ink-dim);
+      font-size: 21px;
+    }
+
+    .apk-footnote {
+      margin-bottom: 34px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--ink-dim);
+    }
+
+    .apk-footnote span {
+      color: var(--coral);
+      font-weight: 700;
+    }
+
+    /* Sculpted Soft Clay + Liquid Glass Codec Aperture Instrument */
+    .aperture-dock {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 22px;
+      align-items: center;
+      text-align: left;
+      padding: 18px 22px;
+      border-radius: 30px;
+      background: var(--glass);
+      border: 1px dashed var(--glass-rim);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .stencil-mini {
+      display: grid;
+      grid-template-columns: repeat(4, 46px);
+      gap: 6px;
+    }
+
+    .px {
+      height: 40px;
+      border-radius: 12px;
+      background: var(--clay);
+      box-shadow: var(--clay-shadow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--ink-dim);
+    }
+
+    .px.active {
+      color: var(--ink);
+      border: 1px solid rgba(93, 224, 205, 0.30);
+    }
+
+    .px.target {
+      background: var(--mint);
+      color: var(--ink-dark);
+      box-shadow: var(--clay-mint-shadow);
+    }
+
+    .px.ghost {
+      background: transparent;
+      box-shadow: none;
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      opacity: 0.4;
+    }
+
+    .aperture-controls {
+      min-width: 0;
+    }
+
+    .d-strip-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ink-dim);
+    }
+
+    .d-strip-head strong {
+      color: var(--volt);
+    }
+
+    .d-pills {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+
+    .d-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 0;
+      border: 0;
+      border-radius: 999px;
+      background: var(--clay);
+      color: var(--ink-dim);
+      box-shadow: var(--clay-shadow);
+      cursor: pointer;
+    }
+
+    .d-btn[aria-pressed="true"] {
+      background: var(--volt);
+      color: var(--ink-dark);
+      box-shadow:
+        0 8px 16px rgba(0, 0, 0, 0.36),
+        inset 0 2px 0 rgba(255, 255, 255, 0.7),
+        inset 0 -3px 0 rgba(76, 98, 20, 0.45);
+    }
+
+    .sketch-hand-note {
+      margin: 4px 0 0;
+      color: var(--volt);
+      font-size: 20px;
+      line-height: 1.15;
+    }
+
+    /* Winding Sketch Path Section (Free-flowing S-curve notes, NOT a box row) */
+    .path-section {
+      position: relative;
+      margin-bottom: 92px;
+    }
+
+    .path-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+
+    .path-heading span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--mint);
+    }
+
+    .path-heading h2 {
+      margin: 0;
+      font-size: clamp(26px, 3.5vw, 36px);
+      letter-spacing: -0.03em;
+    }
+
+    .flow-canvas {
+      position: relative;
+      display: grid;
+      gap: 34px;
+    }
+
+    .flow-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .pin-note {
+      position: relative;
+      z-index: 1;
+      max-width: 440px;
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      padding: 18px 22px;
+      border-radius: 26px;
+      background: var(--glass);
+      border: 1px solid var(--glass-rim);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .pin-note.left {
+      justify-self: start;
+    }
+
+    .pin-note.center {
+      justify-self: center;
+    }
+
+    .pin-note.right {
+      justify-self: end;
+    }
+
+    .clay-num {
+      flex-shrink: 0;
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      background: var(--clay);
+      color: var(--mint);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: var(--clay-shadow);
+    }
+
+    .pin-note h3 {
+      margin: 0 0 4px;
+      font-size: 18px;
+    }
+
+    .pin-note p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--ink-dim);
+    }
+
+    .pin-note code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--mint);
+    }
+
+    /* 02 // Pinned Tracing-Paper Constellation (matches the S-curve sketchbook feel) */
+    .constellation {
+      position: relative;
+      margin-bottom: 84px;
+    }
+
+    .board-pins {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 42px 54px;
+      padding: 12px 6px;
+    }
+
+    .constellation-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .trace-note {
+      position: relative;
+      z-index: 1;
+      padding: 24px 24px 22px 26px;
+      border-radius: 26px;
+      background: var(--glass);
+      border: 1px dashed var(--glass-rim);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .trace-a { transform: rotate(-1.4deg); }
+    .trace-b { transform: rotate(1.3deg) translateY(24px); }
+    .trace-c { transform: rotate(1.1deg) translateY(6px); }
+    .trace-d { transform: rotate(-1.2deg) translateY(28px); }
+
+    .clay-tack {
+      position: absolute;
+      top: -14px;
+      left: 22px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--clay);
+      color: var(--mint);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: var(--clay-shadow);
+    }
+
+    .trace-note h3 {
+      margin: 6px 0 6px;
+      font-size: 18.5px;
+    }
+
+    .trace-note p {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+      color: var(--ink-dim);
+    }
+
+    .trace-note code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--mint);
+    }
+
+    .trace-hand {
+      color: var(--volt);
+      font-size: 19px;
+      line-height: 1.1;
+    }
+
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-top: 20px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.18);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--ink-dim);
+    }
+
+    footer a {
+      color: var(--mint);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    @media (max-width: 860px) {
+      .viewfinder-hero {
+        padding: 28px 18px 24px;
+      }
+
+      .aperture-dock {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+      }
+
+      .d-strip-head {
+        justify-content: center;
+      }
+
+      .board-pins {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+
+      .trace-a,
+      .trace-b,
+      .trace-c,
+      .trace-d {
+        transform: none;
+      }
+
+      .flow-svg,
+      .constellation-svg {
+        display: none;
+      }
+
+      .pin-note.left,
+      .pin-note.center,
+      .pin-note.right {
+        justify-self: stretch;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="crop crop-tl" aria-hidden="true"></div>
+  <div class="crop crop-tr" aria-hidden="true"></div>
+  <div class="crop crop-bl" aria-hidden="true"></div>
+  <div class="crop crop-br" aria-hidden="true"></div>
+
+  <main class="canvas-sheet">
+    <header class="sketch-top">
+      <div class="sheet-title">
+        <span class="pin"></span>
+        <span>FURCAM // SKETCHBOOK_02 · ANDROID APK</span>
+      </div>
+      <div class="top-actions">
+        <a class="text-link" href="#how">how it works</a>
+        <a class="text-link" href="https://github.com/Adtkre/compcam" target="_blank" rel="noopener noreferrer">github ↗</a>
+        <span class="pill-glass-sm">apk soon</span>
+      </div>
+    </header>
+
+    <section class="viewfinder-hero">
+      <span class="vf-corner vf-tl" aria-hidden="true"></span>
+      <span class="vf-corner vf-tr" aria-hidden="true"></span>
+      <span class="vf-corner vf-bl" aria-hidden="true"></span>
+      <span class="vf-corner vf-br" aria-hidden="true"></span>
+
+      <div class="vf-meta-row">
+        <span class="vf-chip">FUR CODEC V2 · PURE DART</span>
+        <span class="hand margin-note">↳ runs 100% offline on Android</span>
+      </div>
+
+      <h1>
+        Smaller photos.<br>
+        <span class="circled-word">
+          Same clarity.
+          <svg viewBox="0 0 220 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M4 11C56 4 148 3 216 9" stroke="#d5f96d" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>
+        </span>
+      </h1>
+
+      <p class="hero-sub">
+        Capture full-resolution shots, compress locally with <strong>Fur Codec v2</strong>, pinch-zoom Original vs Compressed in sync, and save smaller copies without ever deleting your original.
+      </p>
+
+      <div class="cta-cluster">
+        <button type="button" class="btn-clay" aria-disabled="true">
+          Will be available soon for download
+        </button>
+        <a
+          class="text-link"
+          href="https://github.com/Adtkre/compcam/releases"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          releases ↗
+        </a>
+      </div>
+
+      <div class="apk-footnote">
+        <span>*</span> Direct APK — Android asks once to allow “Install unknown apps” for your browser.
+      </div>
+
+      <!-- Interactive Codec Aperture Sketch -->
+      <div class="aperture-dock">
+        <div class="stencil-mini" aria-label="Fur Codec causal pixel stencil">
+          <div class="px ghost">y-2</div>
+          <div class="px ghost">···</div>
+          <div class="px active">NN</div>
+          <div class="px active">NNE</div>
+
+          <div class="px ghost">y-1</div>
+          <div class="px active">NW</div>
+          <div class="px active">N</div>
+          <div class="px active">NE</div>
+
+          <div class="px active">WW</div>
+          <div class="px active">W</div>
+          <div class="px target">?</div>
+          <div class="px ghost">next</div>
+        </div>
+
+        <div class="aperture-controls">
+          <div class="d-strip-head">
+            <span id="formula-line">step = 2·d + 1 = 5 · |YCoCg_orig - YCoCg_rec| ≤ 2</span>
+            <strong id="d-readout">d = 2</strong>
+          </div>
+          <div class="d-pills" role="group" aria-label="Fur Codec error bound">
+            <button type="button" class="d-btn" data-d="0" aria-pressed="false">0</button>
+            <button type="button" class="d-btn" data-d="1" aria-pressed="false">1</button>
+            <button type="button" class="d-btn" data-d="2" aria-pressed="true">2</button>
+            <button type="button" class="d-btn" data-d="3" aria-pressed="false">3</button>
+            <button type="button" class="d-btn" data-d="4" aria-pressed="false">4</button>
+            <button type="button" class="d-btn" data-d="5" aria-pressed="false">5</button>
+            <button type="button" class="d-btn" data-d="6" aria-pressed="false">6</button>
+          </div>
+          <p class="hand sketch-hand-note" id="hand-note">Balanced bounded plane error for everyday shots.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="path-section">
+      <div class="path-heading">
+        <span>01 //</span>
+        <h2>From link to camera in a minute.</h2>
+      </div>
+
+      <div class="flow-canvas">
+        <svg class="flow-svg" viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M 220 55 C 460 55, 420 165, 500 165 C 580 165, 560 275, 780 275"
+                fill="none" stroke="#5de0cd" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="7 7"/>
+        </svg>
+
+        <div class="pin-note left">
+          <div class="clay-num">01</div>
+          <div>
+            <h3>Download the APK</h3>
+            <p>Grab <code>app-release.apk</code> straight from the button above on your Android phone.</p>
+          </div>
+        </div>
+
+        <div class="pin-note center">
+          <div class="clay-num">02</div>
+          <div>
+            <h3>Allow &amp; Install</h3>
+            <p>Tap the file, approve browser install permission once, and open FurCam.</p>
+          </div>
+        </div>
+
+        <div class="pin-note right">
+          <div class="clay-num">03</div>
+          <div>
+            <h3>Compare &amp; Keep</h3>
+            <p>Pinch-zoom Original vs Compressed in sync, then save Original, Compressed, or Both to <code>Pictures/FurCam</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="constellation" id="how">
+      <div class="path-heading">
+        <span>02 //</span>
+        <h2>Pinned notes: inside Fur Codec v2.</h2>
+      </div>
+
+      <div class="board-pins">
+        <svg class="constellation-svg" viewBox="0 0 1000 380" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M 240 95 C 430 65, 520 130, 740 120"
+                fill="none" stroke="#d5f96d" stroke-opacity="0.28" stroke-width="2" stroke-dasharray="6 7"/>
+          <path d="M 740 140 C 560 225, 420 200, 260 285"
+                fill="none" stroke="#5de0cd" stroke-opacity="0.28" stroke-width="2" stroke-dasharray="6 7"/>
+          <path d="M 260 295 C 470 325, 570 285, 760 305"
+                fill="none" stroke="#d5f96d" stroke-opacity="0.28" stroke-width="2" stroke-dasharray="6 7"/>
+        </svg>
+
+        <article class="trace-note trace-a">
+          <span class="clay-tack">01 · YCoCg-R</span>
+          <h3>Reversible Color Transform</h3>
+          <p>Integer lifting maps RGB into <code>Y, Co, Cg</code> planes — bit-exact when <code>d = 0</code>.</p>
+          <div class="hand trace-hand">no rounding drift ↗</div>
+        </article>
+
+        <article class="trace-note trace-b">
+          <span class="clay-tack">02 · FUR PREDICTOR</span>
+          <h3>Directional Strand Following</h3>
+          <p>Compares horizontal vs vertical gradients across decoded neighbours with adaptive bias cancellation.</p>
+          <div class="hand trace-hand">follows texture grain ↘</div>
+        </article>
+
+        <article class="trace-note trace-c">
+          <span class="clay-tack">03 · ARITHMETIC</span>
+          <h3>32-Bit Adaptive Coder</h3>
+          <p>Quantizes residuals to <code>step = 2d + 1</code> and packs bits via 12-bit adaptive contexts.</p>
+          <div class="hand trace-hand">learns as it encodes →</div>
+        </article>
+
+        <article class="trace-note trace-d">
+          <span class="clay-tack">04 · GALLERY</span>
+          <h3>Verified Save &amp; Backup</h3>
+          <p>Reports real RGB error, PSNR &amp; SSIM; saves viewable photos to <code>Pictures/FurCam</code> with optional <code>.hive</code> export.</p>
+          <div class="hand trace-hand">ready for Google Photos ✓</div>
+        </article>
+      </div>
+    </section>
+
+    <footer>
+      <span>FURCAM // DRAFTED FOR ANDROID 5.0+</span>
+      <span><a href="https://github.com/Adtkre/compcam" target="_blank" rel="noopener noreferrer">github.com/Adtkre/compcam ↗</a></span>
+    </footer>
+  </main>
+
+  <script>
+    const notes = {
+      0: 'Mathematically lossless YCoCg-R & RGB reconstruction.',
+      1: 'Ultra-tight bound — preserves razor-sharp edges.',
+      2: 'Balanced bounded plane error for everyday shots.',
+      3: 'Noticeably smaller .hive payload with clean texture.',
+      4: 'Relaxed step for tighter storage savings.',
+      5: 'Aggressive quantization on high-detail textures.',
+      6: 'Maximum bounded plane step (13) in Fur Codec v2.'
+    };
+    const btns = document.querySelectorAll('.d-btn');
+    const formulaEl = document.getElementById('formula-line');
+    const readoutEl = document.getElementById('d-readout');
+    const noteEl = document.getElementById('hand-note');
+
+    btns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = Number(btn.getAttribute('data-d'));
+        btns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        const step = 2 * d + 1;
+        readoutEl.textContent = 'd = ' + d;
+        formulaEl.textContent = `step = 2·d + 1 = ${step}  |  |YCoCg_orig - YCoCg_rec| ≤ ${d}`;
+        noteEl.textContent = notes[d];
+      });
+    });
+  </script>
+</body>
+</html>
